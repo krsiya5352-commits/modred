@@ -1,0 +1,177 @@
+<?php
+require __DIR__ . '/includes/init.php';
+
+$id = get_id('chapter');
+if (!$id && ($workId = get_id('work'))) {
+    $uid = user()['id'] ?? 0;
+    $id = (int) q("SELECT c.id FROM chapters c JOIN works w ON w.id = c.work_id WHERE c.work_id = ? AND (c.status = 'published' OR w.author_id = ?) ORDER BY c.number LIMIT 1", [$workId, $uid])->fetchColumn();
+}
+$c = visible_chapter($id) ?? fail(404, 'This story was not found.');
+$u = user();
+$uid = $u['id'] ?? 0;
+$mine = $uid === (int) $c['author_id'];
+$live = $c['status'] === 'published';
+$back = 'read.php?chapter=' . $id;
+$open = get_id('open');
+
+$parts = q("SELECT id, number, title FROM chapters WHERE work_id = ? AND (status = 'published' OR (status = 'draft' AND ?)) ORDER BY number", [$c['work_id'], (int) $mine])->fetchAll();
+$next = null;
+foreach ($parts as $p) {
+    if ($p['number'] > $c['number']) {
+        $next = $p;
+        break;
+    }
+}
+$paras = q('SELECT id, text FROM paragraphs WHERE chapter_id = ? ORDER BY position', [$id])->fetchAll();
+$lineComments = [];
+$threads = [];
+$replies = [];
+foreach (q('SELECT m.*, u.pen_name FROM comments m JOIN users u ON u.id = m.user_id WHERE m.chapter_id = ? AND m.hidden = 0 ORDER BY m.id', [$id]) as $m) {
+    if ($m['parent_id']) {
+        $replies[$m['parent_id']][] = $m;
+    } elseif ($m['paragraph_id']) {
+        $lineComments[$m['paragraph_id']][] = $m;
+    } else {
+        $threads[] = $m;
+    }
+}
+$voted = (bool) q('SELECT 1 FROM votes WHERE user_id = ? AND chapter_id = ?', [$uid, $id])->fetch();
+$votes = (int) q('SELECT COUNT(*) FROM votes WHERE chapter_id = ?', [$id])->fetchColumn();
+$saved = (bool) q('SELECT 1 FROM reading_list WHERE user_id = ? AND work_id = ?', [$uid, $c['work_id']])->fetch();
+
+function hidden_fields(string $do, array $fields): string
+{
+    $h = csrf_field() . '<input type="hidden" name="do" value="' . e($do) . '">';
+    foreach ($fields as $k => $v) {
+        $h .= '<input type="hidden" name="' . e($k) . '" value="' . e($v) . '">';
+    }
+    return $h;
+}
+
+function report_form(string $type, int $target, string $back): string
+{
+    return '<details class="report"><summary class="btn">Report</summary><form method="post" action="action.php">'
+        . hidden_fields('report', ['type' => $type, 'target' => $target, 'back' => $back])
+        . '<input class="field" name="reason" maxlength="500" required aria-label="What is wrong?" placeholder="What is wrong?"><button class="btn primary">Send report</button></form></details>';
+}
+
+page_start($c['title'], 'reading');
+?>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;700&family=Merriweather:wght@400;700&display=swap" rel="stylesheet">
+<div class="storybar">
+  <div aria-hidden="true" class="mini <?= cover_class(['id' => $c['work_id']]) ?>"><?= cover_img($c) ?></div>
+  <div class="storyname"><strong><?= e($c['work_title']) ?></strong><span>by <a href="writer.php?id=<?= (int) $c['author_id'] ?>"><?= e($c['pen_name']) ?></a></span></div>
+  <form method="get" action="read.php" class="parts">
+    <label for="part">Part</label>
+    <select id="part" name="chapter" data-autosubmit>
+      <?php foreach ($parts as $p): ?>
+        <option value="<?= (int) $p['id'] ?>"<?= (int) $p['id'] === $id ? ' selected' : '' ?>><?= (int) $p['number'] ?>. <?= e($p['title']) ?></option>
+      <?php endforeach; ?>
+    </select>
+    <noscript><button class="btn">Go</button></noscript>
+  </form>
+  <?php if ($live): ?>
+  <form method="post" action="action.php"><?= hidden_fields('vote', ['chapter' => $id, 'back' => $back]) ?>
+    <button class="pill primary" aria-pressed="<?= $voted ? 'true' : 'false' ?>"><?= icon('star', 18, $voted) ?><span><?= $voted ? 'Voted' : 'Vote' ?><?= $votes ? ' · ' . $votes : '' ?></span></button>
+  </form>
+  <?php endif; ?>
+</div>
+
+<details class="report settings">
+  <summary class="btn">Aa · Reading settings</summary>
+  <div class="card settingsgrid">
+    <label>Font style<select class="field" data-setting="font">
+      <option value="fraunces">Fraunces</option><option value="lora">Lora</option><option value="merri">Merriweather</option>
+      <option value="georgia">Georgia</option><option value="inter">Inter (plain)</option><option value="verdana">Verdana (easy to read)</option><option value="mono">Typewriter</option></select></label>
+    <label>Text size<input type="range" min="15" max="30" step="1" data-setting="size"></label>
+    <label>Line space<select class="field" data-setting="line"><option value="1.4">Small</option><option value="1.7">Normal</option><option value="2.1">Large</option></select></label>
+    <label>Page width<select class="field" data-setting="width"><option value="620px">Narrow</option><option value="760px">Normal</option><option value="980px">Wide</option></select></label>
+    <label>Background<select class="field" data-setting="theme"><option value="light">Light</option><option value="sepia">Sepia</option><option value="dark">Dark</option></select></label>
+    <label>Text position<select class="field" data-setting="align"><option value="left">Left</option><option value="justify">Justified</option><option value="center">Center</option></select></label>
+    <button type="button" class="btn" data-reset>Reset</button>
+  </div>
+</details>
+
+<div class="chaptertitle">
+  <h1><?= e($c['title']) ?></h1>
+  <span>Part <?= (int) $c['number'] ?> · <?= e($c['genre']) ?><?= $live ? '' : ' · Draft (only you can see it)' ?></span>
+</div>
+
+<div class="stack18">
+  <p class="hint">Select any words to comment on them, or press the small bubble after a paragraph to see what readers said.</p>
+  <?php foreach ($paras as $p):
+      $pid = (int) $p['id'];
+      $list = $lineComments[$pid] ?? [];
+      $count = count($list);
+      foreach ($list as $m) {
+          $count += count($replies[$m['id']] ?? []);
+      }
+      [$class, $html] = format_paragraph($p['text']);
+      $isOpen = $open === $pid; ?>
+    <div class="para<?= $isOpen ? ' open' : '' ?>" id="p-<?= $pid ?>">
+      <p class="<?= $class ?>"><?= $html ?><button type="button" class="bubble" data-toggle="box-<?= $pid ?>" aria-expanded="<?= $isOpen ? 'true' : 'false' ?>" aria-label="<?= $count === 1 ? '1 comment' : $count . ' comments' ?>"><?= icon('bubble', 14) ?><span><?= $count ?></span></button></p>
+      <div class="linebox" id="box-<?= $pid ?>"<?= $isOpen ? '' : ' hidden' ?>>
+        <?php foreach ($list as $m): ?>
+          <div><strong><?= e($m['pen_name']) ?></strong><?php if ($m['quote'] !== null): ?><em class="quoted"><?= e($m['quote']) ?></em><?php endif; ?><span><?= nl2br(e($m['text'])) ?></span></div>
+          <?php foreach ($replies[$m['id']] ?? [] as $r): ?>
+            <div class="reply"><strong><?= e($r['pen_name']) ?></strong><span><?= nl2br(e($r['text'])) ?></span></div>
+          <?php endforeach; ?>
+        <?php endforeach; ?>
+        <?php if (!$live): ?><span class="muted">Comments open after publishing.</span>
+        <?php elseif ($u): ?>
+          <form method="post" action="action.php" class="stack10"><?= hidden_fields('comment', ['chapter' => $id, 'paragraph' => $pid]) ?>
+            <input type="hidden" name="quote">
+            <div class="picked" hidden><em class="quoted"></em><button type="button" class="btn" data-unpick>Remove selection</button></div>
+            <input class="field" name="text" maxlength="1000" required aria-label="Comment on this line" placeholder="Comment on this line">
+            <button class="btn primary">Post</button>
+          </form>
+        <?php else: ?><a href="login.php">Log in to comment</a><?php endif; ?>
+      </div>
+    </div>
+  <?php endforeach; ?>
+</div>
+
+<?php if ($live): ?><button type="button" class="selectbtn" data-select-comment<?= $u ? '' : ' data-login' ?> hidden><?= $u ? 'Comment on selected words' : 'Log in to comment' ?></button><?php endif; ?>
+
+<div class="storyactions">
+  <form method="post" action="action.php"><?= hidden_fields('save', ['work' => $c['work_id'], 'back' => $back]) ?>
+    <button class="pill" aria-pressed="<?= $saved ? 'true' : 'false' ?>"><?= icon('bookmark', 18, $saved) ?><?= $saved ? 'In reading list' : 'Add to reading list' ?></button>
+  </form>
+  <button type="button" class="pill" data-share><?= icon('share') ?><span>Share</span></button>
+  <?php if ($live && !$mine) echo report_form('chapter', $id, $back); ?>
+  <?php if ($mine): ?><a class="pill" href="write.php?chapter=<?= $id ?>">Edit</a><?php endif; ?>
+</div>
+
+<?php if ($next): ?><a class="next" href="read.php?chapter=<?= (int) $next['id'] ?>">Continue to next part</a><?php endif; ?>
+
+<?php if ($live): ?>
+<h2 id="comments">Comments</h2>
+<?php if ($u): ?>
+  <form method="post" action="action.php" class="stack8"><?= hidden_fields('comment', ['chapter' => $id]) ?>
+    <label for="c">Write a comment</label>
+    <textarea id="c" name="text" class="field" rows="3" maxlength="1000" required placeholder="What did you think?"></textarea>
+    <div><button class="btn primary">Post comment</button></div>
+  </form>
+<?php else: ?><p><a href="login.php">Log in</a> to write a comment.</p><?php endif; ?>
+
+<?php foreach (array_reverse($threads) as $m): $mid = (int) $m['id']; ?>
+  <div class="card comment" id="m-<?= $mid ?>">
+    <strong><?= e($m['pen_name']) ?></strong>
+    <p><?= nl2br(e($m['text'])) ?></p>
+    <?php foreach ($replies[$mid] ?? [] as $r): ?>
+      <div class="reply"><strong><?= e($r['pen_name']) ?></strong><p><?= nl2br(e($r['text'])) ?></p></div>
+    <?php endforeach; ?>
+    <?php if ($u): ?>
+      <div class="actions">
+        <details class="report"><summary class="btn">Reply</summary>
+          <form method="post" action="action.php"><?= hidden_fields('comment', ['chapter' => $id, 'parent' => $mid]) ?>
+            <input class="field" name="text" maxlength="1000" required aria-label="Your reply" placeholder="Your reply"><button class="btn primary">Post reply</button>
+          </form>
+        </details>
+        <?= report_form('comment', $mid, $back) ?>
+      </div>
+    <?php endif; ?>
+  </div>
+<?php endforeach; ?>
+<?php endif;
+page_end();
