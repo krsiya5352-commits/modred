@@ -158,7 +158,7 @@ page_start('Write', 'write');
       <button type="button" class="btn" data-format="quote">Quote</button>
     </div>
     <textarea class="field" id="b" name="body" rows="12" placeholder="Start writing here"><?= e($form['body']) ?></textarea>
-    <span class="muted small">Leave an empty line between paragraphs.</span>
+    <span class="muted small">Leave an empty line between paragraphs. <span data-wordcount></span></span>
   </div>
   <details class="report"><summary class="btn">Cover and summary (optional)</summary>
     <div class="stack10">

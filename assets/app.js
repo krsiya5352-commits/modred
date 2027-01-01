@@ -175,3 +175,67 @@ if (type && novelOnly) {
   });
   CSS.highlights.set('commented', new Highlight(...ranges));
 })();
+
+// Stop a double click from sending the same form twice
+document.addEventListener('submit', function (e) {
+  var form = e.target;
+  if (form.dataset.sent) { e.preventDefault(); return; }
+  form.dataset.sent = '1';
+});
+window.addEventListener('pageshow', function () {
+  document.querySelectorAll('form[data-sent]').forEach(function (f) { delete f.dataset.sent; });
+});
+
+// Write page: word count, and a warning before unsaved writing is lost
+(function () {
+  var text = document.getElementById('b');
+  if (!text) return;
+  var form = text.closest('form');
+  var out = document.querySelector('[data-wordcount]');
+  var dirty = !!document.querySelector('.error');
+  function count() {
+    var n = text.value.split(/\s+/).filter(function (w) { return /[^#>*]/.test(w); }).length;
+    out.textContent = n + (n === 1 ? ' word' : ' words');
+  }
+  text.addEventListener('input', count);
+  document.querySelectorAll('[data-format]').forEach(function (b) {
+    b.addEventListener('click', function () { dirty = true; count(); });
+  });
+  form.addEventListener('input', function () { dirty = true; });
+  form.addEventListener('submit', function () { dirty = false; });
+  window.addEventListener('beforeunload', function (e) {
+    if (dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
+  count();
+})();
+
+// Make large covers and photos smaller before they are uploaded
+document.querySelectorAll('input[type=file][name=cover], input[type=file][name=photo]').forEach(function (input) {
+  input.addEventListener('change', function () {
+    var file = input.files[0];
+    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) return;
+    var max = input.name === 'cover' ? 900 : 500;
+    var submit = input.form.querySelectorAll('button:not([type=button])');
+    function ready(on) { submit.forEach(function (b) { b.disabled = !on; }); }
+    ready(false);
+    createImageBitmap(file).then(function (image) {
+      var scale = Math.min(1, max / Math.max(image.width, image.height));
+      if (scale === 1 && file.size < 500000) { ready(true); return; }
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(function (blob) {
+        if (blob && blob.size < file.size) {
+          var list = new DataTransfer();
+          list.items.add(new File([blob], 'image.jpg', { type: 'image/jpeg' }));
+          input.files = list.files;
+        }
+        ready(true);
+      }, 'image/jpeg', 0.85);
+    }).catch(function () { ready(true); });
+  });
+});

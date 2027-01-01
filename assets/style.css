@@ -114,3 +114,23 @@ body.theme-dark .para.open{background:#2C2847}
 body.theme-dark .bubble{color:#B4AFC8}
 body.theme-dark .brand img{border-radius:50%}
 body.theme-dark :is(.storybar,.chaptertitle,.storyactions){border-color:#3A3650}
+
+.tail{white-space:nowrap}
+@media (max-width:640px){
+  main,main.home{padding:24px 16px;gap:22px}
+  h1{font-size:32px}
+  .hero{padding:24px}
+  .hero .actions{gap:8px}
+  .genres{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px 6px}
+  .chip{flex:none}
+  .row{grid-auto-columns:42%}
+  [data-format]{padding:10px 12px;font-size:14px}
+  .write .actions{gap:8px}
+  .storybar{gap:10px}
+  .storyname{flex-basis:calc(100% - 60px)}
+  .parts{flex:1;min-width:0}.parts select{flex:1;min-width:0}
+  .settingsgrid{padding:14px}
+  .settingsgrid label{flex-basis:130px}
+  .chaptertitle h1{font-size:28px}
+  .line{font-size:var(--rsize,18px)}
+}

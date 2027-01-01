@@ -109,7 +109,11 @@ page_start($c['title'], 'reading');
       [$class, $html] = format_paragraph($p['text']);
       $isOpen = $open === $pid; ?>
     <div class="para<?= $isOpen ? ' open' : '' ?>" id="p-<?= $pid ?>">
-      <p class="<?= $class ?>"><?= $html ?><button type="button" class="bubble" data-toggle="box-<?= $pid ?>" aria-expanded="<?= $isOpen ? 'true' : 'false' ?>" aria-label="<?= $count === 1 ? '1 comment' : $count . ' comments' ?>"><?= icon('bubble', 14) ?><span><?= $count ?></span></button></p>
+      <?php ob_start(); ?><button type="button" class="bubble" data-toggle="box-<?= $pid ?>" aria-expanded="<?= $isOpen ? 'true' : 'false' ?>" aria-label="<?= $count === 1 ? '1 comment' : $count . ' comments' ?>"><?= icon('bubble', 14) ?><span><?= $count ?></span></button><?php
+        // Keep the bubble on the same line as the last word.
+        $bubble = ob_get_clean();
+        $joined = preg_replace_callback('/[^\s<>]{1,30}$/u', fn($m) => '<span class="tail">' . $m[0] . $bubble . '</span>', $html, 1, $found); ?>
+      <p class="<?= $class ?>"><?= $found ? $joined : $html . $bubble ?></p>
       <div class="linebox" id="box-<?= $pid ?>"<?= $isOpen ? '' : ' hidden' ?>>
         <?php foreach ($list as $m): ?>
           <div><strong><?= e($m['pen_name']) ?></strong><?php if ($m['quote'] !== null): ?><em class="quoted"><?= e($m['quote']) ?></em><?php endif; ?><span><?= nl2br(e($m['text'])) ?></span></div>
