@@ -42,6 +42,7 @@ function page_start(string $title, string $width = 'wide'): void
 <header class="top">
   <a href="index.php" class="brand"><img src="assets/logo.png" alt="">MOdred</a>
   <nav>
+    <a href="search.php">Search</a>
     <a href="write.php">Write</a>
     <a href="writer.php" class="navlink"><?= icon('folder') ?>My writing</a>
     <a href="reading-list.php" class="navlink"><?= icon('bookmark') ?>Reading list</a>

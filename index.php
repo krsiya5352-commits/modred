@@ -56,6 +56,7 @@ page_start('Home', 'home');
 if ($trending) {
     cover_row('Trending stories', $trending, $back);
     cover_row('Picked for you', $picked, $back);
+    echo '<p><a href="search.php' . ($genre ? '?genre=' . e($genre) : '') . '">See all stories</a></p>';
 } else {
     echo '<p>No stories here yet. <a href="write.php">Write the first one</a></p>';
 }

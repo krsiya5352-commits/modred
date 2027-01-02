@@ -29,11 +29,17 @@ set_exception_handler(function (Throwable $e) {
     echo 'Something went wrong. Check that MySQL is running and sql/modred.sql is imported. Details are in the PHP error log.';
 });
 
+function config(): array
+{
+    static $c;
+    return $c ??= require __DIR__ . '/../config.php';
+}
+
 function db(): PDO
 {
     static $pdo;
     if (!$pdo) {
-        $c = require __DIR__ . '/../config.php';
+        $c = config();
         $pdo = new PDO(
             "mysql:host={$c['db_host']};port={$c['db_port']};dbname={$c['db_name']};charset=utf8mb4",
             $c['db_user'],
@@ -77,10 +83,31 @@ function user(): ?array
     if ($u === false) {
         $u = null;
         if (!empty($_SESSION['uid'])) {
-            $u = q('SELECT id, email, pen_name, photo, bio, role FROM users WHERE id = ?', [$_SESSION['uid']])->fetch() ?: null;
+            $u = q('SELECT id, email, username, pen_name, photo, bio, role, password_hash, email_verified_at FROM users WHERE id = ?', [$_SESSION['uid']])->fetch() ?: null;
+            // A changed password logs out every older session.
+            if ($u && !hash_equals(password_mark($u['password_hash']), (string) ($_SESSION['pw'] ?? ''))) {
+                $u = null;
+            }
         }
     }
     return $u;
+}
+
+function password_mark(string $hash): string
+{
+    return substr(hash('sha256', $hash), 0, 16);
+}
+
+function login_as(int $id, string $hash): void
+{
+    session_regenerate_id(true);
+    $_SESSION = ['uid' => $id, 'pw' => password_mark($hash)];
+}
+
+/** Writing and commenting need a verified email, once email sending is set up. */
+function verified(array $u): bool
+{
+    return !mail_on() || $u['email_verified_at'] !== null;
 }
 
 function redirect(string $to): void
@@ -224,3 +251,4 @@ function delete_image(?string $name, string $folder): void
 
 require __DIR__ . '/layout.php';
 require __DIR__ . '/content.php';
+require __DIR__ . '/mail.php';

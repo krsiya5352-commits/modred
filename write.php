@@ -81,6 +81,8 @@ if (is_post()) {
         $error = 'This text is too long. Please split it into parts.';
     } elseif (array_filter($paras, fn($p) => strlen($p) > 60000)) {
         $error = 'One paragraph is too long. Add empty lines to split it.';
+    } elseif ($publish && !verified($u)) {
+        $error = 'Please verify your email before you publish. You can save a draft now.';
     } elseif ($publish && !$paras) {
         $error = 'Write something before you publish.';
     } elseif ($publish && !$form['own']) {

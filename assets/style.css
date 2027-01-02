@@ -167,3 +167,4 @@ body.theme-dark .mark[aria-expanded=true]{background:#2C2847}
 .loginicon{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid #8A849C;border-radius:50%;color:#1F1B2D}
 body.theme-dark a.loginicon{color:#E8E6F0}
 .partlist{display:flex;flex-wrap:wrap;gap:10px;font-size:14px}
+.pick{width:auto;flex:0 1 200px}

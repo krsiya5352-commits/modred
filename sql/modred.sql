@@ -5,7 +5,9 @@ CREATE TABLE users (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   email VARCHAR(190) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
+  username VARCHAR(30) NULL UNIQUE,
   pen_name VARCHAR(60) NOT NULL,
+  email_verified_at DATETIME NULL,
   photo VARCHAR(80) NULL,
   bio VARCHAR(500) NOT NULL DEFAULT '',
   role ENUM('user','admin') NOT NULL DEFAULT 'user',
@@ -105,4 +107,13 @@ CREATE TABLE rate_log (
   bucket CHAR(64) NOT NULL,
   at INT UNSIGNED NOT NULL,
   KEY (bucket, at)
+) ENGINE=InnoDB;
+
+-- Links sent by email (verify address, reset password). Only a hash is stored.
+CREATE TABLE tokens (
+  token_hash CHAR(64) PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  purpose ENUM('verify','reset') NOT NULL,
+  expires_at INT UNSIGNED NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

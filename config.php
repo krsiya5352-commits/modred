@@ -7,6 +7,14 @@ $config = [
     'db_name' => 'modred',
     'db_user' => 'root',
     'db_pass' => '',
+    // Email (needed for verification and "forgot password"). Put real values in config.local.php.
+    'mail_user' => '',
+    'mail_pass' => '',
+    'mail_host' => 'smtp.gmail.com',
+    'mail_port' => 465,
+    'mail_secure' => 'ssl',
+    // The address people open; links in emails start with it.
+    'site_url' => 'http://localhost/modred',
 ];
 if (is_file(__DIR__ . '/config.local.php')) {
     $config = array_merge($config, require __DIR__ . '/config.local.php');

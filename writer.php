@@ -2,7 +2,7 @@
 require __DIR__ . '/includes/init.php';
 
 $id = get_id('id') ?: (int) require_login()['id'];
-$writer = q('SELECT id, pen_name, bio, photo FROM users WHERE id = ?', [$id])->fetch() ?: fail(404, 'This writer was not found.');
+$writer = q('SELECT id, username, pen_name, bio, photo FROM users WHERE id = ?', [$id])->fetch() ?: fail(404, 'This writer was not found.');
 $uid = user()['id'] ?? 0;
 $mine = $uid === (int) $writer['id'];
 $error = null;
@@ -47,6 +47,8 @@ page_start($writer['pen_name'], 'wide');
     <?php if ($error): ?><p class="error" role="alert"><?= e($error) ?></p><?php endif; ?>
   <?php endif; ?>
   <h1><?= e($writer['pen_name']) ?></h1>
+  <?php if ($writer['username'] !== null): ?><p class="muted small">@<?= e($writer['username']) ?></p><?php endif; ?>
+  <?php if ($mine && !verified(user())): ?><p class="flash">Your email is not verified. <a href="verify.php">Verify now</a></p><?php endif; ?>
   <p class="muted"><?= nl2br(e($writer['bio'])) ?></p>
   <p class="muted small"><?= $followers ?> <?= $followers === 1 ? 'follower' : 'followers' ?></p>
   <div class="actions">

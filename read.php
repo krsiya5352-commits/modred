@@ -70,11 +70,11 @@ function comment_actions(int $mid, array $ctx): void
         return;
     } ?>
       <div class="actions tools">
-        <details class="report"><summary>Reply</summary>
+        <?php if ($ctx['verified']): ?><details class="report"><summary>Reply</summary>
           <form method="post" action="action.php"><?= hidden_fields('comment', ['chapter' => $ctx['chapter'], 'parent' => $mid]) ?>
             <input class="field" name="text" maxlength="1000" required aria-label="Your reply" placeholder="Your reply"><button class="btn primary">Post reply</button>
           </form>
-        </details>
+        </details><?php endif; ?>
         <?= report_form('comment', $mid, $ctx['back'] . '&show=' . $mid) ?>
       </div>
 <?php }
@@ -113,6 +113,7 @@ function comment_box(string $boxId, bool $open, array $list, array $ctx, ?array 
         <?php endforeach; ?>
         <?php if (!$ctx['live']): ?><span class="muted">Comments open after publishing.</span>
         <?php elseif (!$ctx['user']): ?><a href="login.php">Log in to <?= $fields ? 'comment' : 'reply' ?></a>
+        <?php elseif (!$ctx['verified']): ?><a href="verify.php">Verify your email to comment</a>
         <?php elseif ($fields): ?>
           <form method="post" action="action.php" class="stack10 newcomment"><?= hidden_fields('comment', $fields) ?>
             <input type="hidden" name="quote"><input type="hidden" name="nth">
@@ -124,7 +125,8 @@ function comment_box(string $boxId, bool $open, array $list, array $ctx, ?array 
       </div>
 <?php }
 
-$ctx = ['user' => (bool) $u, 'live' => $live, 'chapter' => $id, 'back' => $back, 'replies' => $replies];
+$canWrite = $u && verified($u);
+$ctx = ['verified' => $canWrite, 'user' => (bool) $u, 'live' => $live, 'chapter' => $id, 'back' => $back, 'replies' => $replies];
 
 page_start($c['title'], 'reading');
 ?>
@@ -221,12 +223,13 @@ page_start($c['title'], 'reading');
 
 <?php if ($live): ?>
 <h2 id="comments">Comments</h2>
-<?php if ($u): ?>
+<?php if ($canWrite): ?>
   <form method="post" action="action.php" class="stack8"><?= hidden_fields('comment', ['chapter' => $id]) ?>
     <label for="c">Write a comment</label>
     <textarea id="c" name="text" class="field" rows="3" maxlength="1000" required placeholder="What did you think?"></textarea>
     <div><button class="btn primary">Post comment</button></div>
   </form>
+<?php elseif ($u): ?><p><a href="verify.php">Verify your email</a> to write a comment.</p>
 <?php else: ?><p><a href="login.php">Log in</a> to write a comment.</p><?php endif; ?>
 
 <?php foreach (array_reverse($threads) as $m): $mid = (int) $m['id']; ?>
@@ -238,11 +241,11 @@ page_start($c['title'], 'reading');
     <?php endforeach; ?>
     <?php if ($u): ?>
       <div class="actions">
-        <details class="report"><summary class="btn">Reply</summary>
+        <?php if ($canWrite): ?><details class="report"><summary class="btn">Reply</summary>
           <form method="post" action="action.php"><?= hidden_fields('comment', ['chapter' => $id, 'parent' => $mid]) ?>
             <input class="field" name="text" maxlength="1000" required aria-label="Your reply" placeholder="Your reply"><button class="btn primary">Post reply</button>
           </form>
-        </details>
+        </details><?php endif; ?>
         <?= report_form('comment', $mid, $back) ?>
       </div>
     <?php endif; ?>

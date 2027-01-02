@@ -56,6 +56,10 @@ switch ($do) {
         break;
 
     case 'comment':
+        if (!verified($u)) {
+            flash('Please verify your email first.');
+            redirect('verify.php');
+        }
         $c = visible_chapter((int) input('chapter', 10));
         if (!$c || $c['status'] !== 'published') {
             fail(404, 'This story was not found.');
