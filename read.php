@@ -13,6 +13,7 @@ $mine = $uid === (int) $c['author_id'];
 $live = $c['status'] === 'published';
 $back = 'read.php?chapter=' . $id;
 $open = get_id('open');
+$openGap = (bool) get_id('gap');
 
 $parts = q("SELECT id, number, title FROM chapters WHERE work_id = ? AND (status = 'published' OR (status = 'draft' AND ?)) ORDER BY number", [$c['work_id'], (int) $mine])->fetchAll();
 $next = null;
@@ -24,11 +25,14 @@ foreach ($parts as $p) {
 }
 $paras = q('SELECT id, text FROM paragraphs WHERE chapter_id = ? ORDER BY position', [$id])->fetchAll();
 $lineComments = [];
+$gapComments = [];
 $threads = [];
 $replies = [];
-foreach (q('SELECT m.*, u.pen_name FROM comments m JOIN users u ON u.id = m.user_id WHERE m.chapter_id = ? AND m.hidden = 0 ORDER BY m.id', [$id]) as $m) {
+foreach (q('SELECT m.*, u.pen_name, u.photo FROM comments m JOIN users u ON u.id = m.user_id WHERE m.chapter_id = ? AND m.hidden = 0 ORDER BY m.id', [$id]) as $m) {
     if ($m['parent_id']) {
         $replies[$m['parent_id']][] = $m;
+    } elseif ($m['paragraph_id'] && $m['is_gap']) {
+        $gapComments[$m['paragraph_id']][] = $m;
     } elseif ($m['paragraph_id']) {
         $lineComments[$m['paragraph_id']][] = $m;
     } else {
@@ -54,6 +58,27 @@ function report_form(string $type, int $target, string $back): string
         . hidden_fields('report', ['type' => $type, 'target' => $target, 'back' => $back])
         . '<input class="field" name="reason" maxlength="500" required aria-label="What is wrong?" placeholder="What is wrong?"><button class="btn primary">Send report</button></form></details>';
 }
+
+function comment_box(string $boxId, bool $open, array $list, array $replies, bool $live, bool $loggedIn, array $fields, string $label): void
+{ ?>
+      <div class="linebox" id="<?= e($boxId) ?>"<?= $open ? '' : ' hidden' ?>>
+        <?php foreach ($list as $m): ?>
+          <div><strong class="who"><?= avatar($m['pen_name'], $m['photo']) ?><?= e($m['pen_name']) ?></strong><?php if ($m['quote'] !== null): ?><em class="quoted"><?= e($m['quote']) ?></em><?php endif; ?><span><?= nl2br(e($m['text'])) ?></span></div>
+          <?php foreach ($replies[$m['id']] ?? [] as $r): ?>
+            <div class="reply"><strong class="who"><?= avatar($r['pen_name'], $r['photo']) ?><?= e($r['pen_name']) ?></strong><span><?= nl2br(e($r['text'])) ?></span></div>
+          <?php endforeach; ?>
+        <?php endforeach; ?>
+        <?php if (!$live): ?><span class="muted">Comments open after publishing.</span>
+        <?php elseif ($loggedIn): ?>
+          <form method="post" action="action.php" class="stack10"><?= hidden_fields('comment', $fields) ?>
+            <input type="hidden" name="quote">
+            <div class="picked" hidden><em class="quoted"></em><button type="button" class="btn" data-unpick>Remove selection</button></div>
+            <input class="field" name="text" maxlength="1000" required aria-label="<?= e($label) ?>" placeholder="<?= e($label) ?>">
+            <button class="btn primary">Post</button>
+          </form>
+        <?php else: ?><a href="login.php">Log in to comment</a><?php endif; ?>
+      </div>
+<?php }
 
 page_start($c['title'], 'reading');
 ?>
@@ -98,8 +123,8 @@ page_start($c['title'], 'reading');
 </div>
 
 <div class="stack18">
-  <p class="hint">Select any words to comment on them, or press the small bubble after a paragraph to see what readers said.</p>
-  <?php foreach ($paras as $p):
+  <p class="hint">Select words to comment on them. You can also press “+ comment here” between paragraphs, or the small bubble after a paragraph.</p>
+  <?php foreach ($paras as $index => $p):
       $pid = (int) $p['id'];
       $list = $lineComments[$pid] ?? [];
       $count = count($list);
@@ -107,31 +132,27 @@ page_start($c['title'], 'reading');
           $count += count($replies[$m['id']] ?? []);
       }
       [$class, $html] = format_paragraph($p['text']);
-      $isOpen = $open === $pid; ?>
+      $isOpen = $open === $pid && !$openGap;
+      $between = $gapComments[$pid] ?? [];
+      $gapCount = count($between);
+      foreach ($between as $m) {
+          $gapCount += count($replies[$m['id']] ?? []);
+      }
+      $gapOpen = $open === $pid && $openGap; ?>
     <div class="para<?= $isOpen ? ' open' : '' ?>" id="p-<?= $pid ?>">
       <?php ob_start(); ?><button type="button" class="bubble" data-toggle="box-<?= $pid ?>" aria-expanded="<?= $isOpen ? 'true' : 'false' ?>" aria-label="<?= $count === 1 ? '1 comment' : $count . ' comments' ?>"><?= icon('bubble', 14) ?><span><?= $count ?></span></button><?php
         // Keep the bubble on the same line as the last word.
         $bubble = ob_get_clean();
         $joined = preg_replace_callback('/[^\s<>]{1,30}$/u', fn($m) => '<span class="tail">' . $m[0] . $bubble . '</span>', $html, 1, $found); ?>
       <p class="<?= $class ?>"><?= $found ? $joined : $html . $bubble ?></p>
-      <div class="linebox" id="box-<?= $pid ?>"<?= $isOpen ? '' : ' hidden' ?>>
-        <?php foreach ($list as $m): ?>
-          <div><strong><?= e($m['pen_name']) ?></strong><?php if ($m['quote'] !== null): ?><em class="quoted"><?= e($m['quote']) ?></em><?php endif; ?><span><?= nl2br(e($m['text'])) ?></span></div>
-          <?php foreach ($replies[$m['id']] ?? [] as $r): ?>
-            <div class="reply"><strong><?= e($r['pen_name']) ?></strong><span><?= nl2br(e($r['text'])) ?></span></div>
-          <?php endforeach; ?>
-        <?php endforeach; ?>
-        <?php if (!$live): ?><span class="muted">Comments open after publishing.</span>
-        <?php elseif ($u): ?>
-          <form method="post" action="action.php" class="stack10"><?= hidden_fields('comment', ['chapter' => $id, 'paragraph' => $pid]) ?>
-            <input type="hidden" name="quote">
-            <div class="picked" hidden><em class="quoted"></em><button type="button" class="btn" data-unpick>Remove selection</button></div>
-            <input class="field" name="text" maxlength="1000" required aria-label="Comment on this line" placeholder="Comment on this line">
-            <button class="btn primary">Post</button>
-          </form>
-        <?php else: ?><a href="login.php">Log in to comment</a><?php endif; ?>
-      </div>
+      <?php comment_box("box-$pid", $isOpen, $list, $replies, $live, (bool) $u, ['chapter' => $id, 'paragraph' => $pid], 'Comment on this line'); ?>
     </div>
+    <?php if ($live && ($index < count($paras) - 1 || $between)): ?>
+    <div class="gap<?= $gapOpen ? ' open' : '' ?><?= $gapCount ? ' used' : '' ?>" id="g-<?= $pid ?>">
+      <button type="button" class="gapbtn" data-toggle="gbox-<?= $pid ?>" aria-expanded="<?= $gapOpen ? 'true' : 'false' ?>" aria-label="Comment between these paragraphs, <?= $gapCount ?> so far"><span aria-hidden="true"><?= $gapCount ? icon('bubble', 14) . ' ' . $gapCount : '+ comment here' ?></span></button>
+      <?php comment_box("gbox-$pid", $gapOpen, $between, $replies, $live, (bool) $u, ['chapter' => $id, 'paragraph' => $pid, 'gap' => 1], 'Comment between the paragraphs'); ?>
+    </div>
+    <?php endif; ?>
   <?php endforeach; ?>
 </div>
 
@@ -160,10 +181,10 @@ page_start($c['title'], 'reading');
 
 <?php foreach (array_reverse($threads) as $m): $mid = (int) $m['id']; ?>
   <div class="card comment" id="m-<?= $mid ?>">
-    <strong><?= e($m['pen_name']) ?></strong>
+    <strong class="who"><?= avatar($m['pen_name'], $m['photo']) ?><?= e($m['pen_name']) ?></strong>
     <p><?= nl2br(e($m['text'])) ?></p>
     <?php foreach ($replies[$mid] ?? [] as $r): ?>
-      <div class="reply"><strong><?= e($r['pen_name']) ?></strong><p><?= nl2br(e($r['text'])) ?></p></div>
+      <div class="reply"><strong class="who"><?= avatar($r['pen_name'], $r['photo']) ?><?= e($r['pen_name']) ?></strong><p><?= nl2br(e($r['text'])) ?></p></div>
     <?php endforeach; ?>
     <?php if ($u): ?>
       <div class="actions">

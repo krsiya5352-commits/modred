@@ -37,7 +37,15 @@ $followers = (int) q('SELECT COUNT(*) FROM follows WHERE writer_id = ?', [$id])-
 page_start($writer['pen_name'], 'wide');
 ?>
 <div class="card stack14">
-  <?php if ($writer['photo']): ?><img class="photo" src="uploads/profiles/<?= e($writer['photo']) ?>" alt=""><?php endif; ?>
+  <?= avatar($writer['pen_name'], $writer['photo'], 'large') ?>
+  <?php if ($mine): ?>
+    <form method="post" enctype="multipart/form-data" class="stack8"><?= csrf_field() ?>
+      <input type="hidden" name="pen_name" value="<?= e($writer['pen_name']) ?>"><input type="hidden" name="bio" value="<?= e($writer['bio']) ?>">
+      <label class="btn photobtn"><?= $writer['photo'] ? 'Change photo' : 'Add photo' ?><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" data-send-on-pick></label>
+      <noscript><button class="btn">Save photo</button></noscript>
+    </form>
+    <?php if ($error): ?><p class="error" role="alert"><?= e($error) ?></p><?php endif; ?>
+  <?php endif; ?>
   <h1><?= e($writer['pen_name']) ?></h1>
   <p class="muted"><?= nl2br(e($writer['bio'])) ?></p>
   <p class="muted small"><?= $followers ?> <?= $followers === 1 ? 'follower' : 'followers' ?></p>

@@ -134,3 +134,25 @@ body.theme-dark :is(.storybar,.chaptertitle,.storyactions){border-color:#3A3650}
   .chaptertitle h1{font-size:28px}
   .line{font-size:var(--rsize,18px)}
 }
+
+/* profile pictures */
+.avatar{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none;background:#4338CA;color:#fff;font:600 14px Inter,sans-serif}
+.avatar.large{width:96px;height:96px;font-size:36px}
+.me{display:inline-flex;align-items:center;gap:8px}
+.who{display:flex;align-items:center;gap:8px}
+.who .avatar{width:24px;height:24px;font-size:12px}
+.photobtn{align-self:flex-start;position:relative}
+.photobtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.photobtn:focus-within{outline:2px solid #4338CA;outline-offset:2px}
+/* comments between paragraphs */
+.gap{display:flex;flex-direction:column;align-items:center;gap:8px;margin:-14px 0}
+.gap .linebox{align-self:stretch}
+.gapbtn{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 12px;border:1px dashed #8A849C;border-radius:999px;background:transparent;color:#565167;font:600 12px Inter,sans-serif;cursor:pointer}
+.gapbtn span{display:inline-flex;align-items:center;gap:4px}
+@media (hover:hover){
+  .gap:not(.used):not(.open) .gapbtn{opacity:0}
+  .gap:hover .gapbtn,.gap .gapbtn:focus-visible{opacity:1}
+}
+.gap.used .gapbtn{border-style:solid;background:#EEEBFB;color:#312E81}
+body.theme-dark .gapbtn{color:#C3BFD4}
+body.theme-dark .gap.used .gapbtn{background:#2C2847;color:#E8E6F0}

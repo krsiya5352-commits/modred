@@ -14,6 +14,16 @@ function icon(string $name, int $size = 18, bool $filled = false): string
         . '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' . ICONS[$name] . '</svg>';
 }
 
+/** Small round profile picture, or the first letter of the name. */
+function avatar(string $name, ?string $photo, string $class = ''): string
+{
+    $class = trim('avatar ' . $class);
+    if ($photo) {
+        return '<img class="' . e($class) . '" src="uploads/profiles/' . e($photo) . '" alt="">';
+    }
+    return '<span class="' . e($class) . '" aria-hidden="true">' . e(mb_strtoupper(mb_substr($name, 0, 1))) . '</span>';
+}
+
 function page_start(string $title, string $width = 'wide'): void
 {
     $u = user();
@@ -37,7 +47,7 @@ function page_start(string $title, string $width = 'wide'): void
     <a href="reading-list.php" class="navlink"><?= icon('bookmark') ?>Reading list</a>
   </nav>
   <?php if ($u): ?>
-    <a href="writer.php"><?= e($u['pen_name']) ?></a>
+    <a href="writer.php" class="me" title="My profile"><?= avatar($u['pen_name'], $u['photo']) ?><span><?= e($u['pen_name']) ?></span></a>
     <form method="post" action="action.php"><?= csrf_field() ?><input type="hidden" name="do" value="logout"><button class="btn">Log out</button></form>
   <?php else: ?>
     <a href="login.php">Log in</a>

@@ -6,7 +6,7 @@ document.querySelectorAll('[data-toggle]').forEach(function (button) {
     document.querySelectorAll('.linebox').forEach(function (b) {
       b.hidden = true;
       b.parentElement.classList.remove('open');
-      b.parentElement.querySelector('.bubble').setAttribute('aria-expanded', 'false');
+      b.parentElement.querySelector('[data-toggle]').setAttribute('aria-expanded', 'false');
     });
     box.hidden = !open;
     box.parentElement.classList.toggle('open', open);
@@ -124,6 +124,21 @@ if (type && novelOnly) {
     }
     button.hidden = !picked;
   });
+  // Selected words can also be placed between two paragraphs
+  document.querySelectorAll('.gapbtn').forEach(function (gapButton) {
+    var gap = gapButton.parentElement;
+    gapButton.addEventListener('pointerdown', function (e) { if (picked) e.preventDefault(); });
+    gapButton.addEventListener('click', function () {
+      var form = gap.querySelector('form');
+      if (!form || !picked || (picked.para !== gap.previousElementSibling && picked.para !== gap.nextElementSibling)) return;
+      form.quote.value = picked.text;
+      form.querySelector('.picked').hidden = false;
+      form.querySelector('.picked em').textContent = picked.text;
+      window.getSelection().removeAllRanges();
+      button.hidden = true;
+      form.text.focus();
+    });
+  });
   // Keep the selection while the button is pressed
   button.addEventListener('pointerdown', function (e) { e.preventDefault(); });
   button.addEventListener('click', function () {
@@ -164,7 +179,11 @@ if (type && novelOnly) {
     function point(at) {
       for (var i = nodes.length - 1; i >= 0; i--) if (nodes[i].start <= at) return [nodes[i].node, at - nodes[i].start];
     }
-    para.querySelectorAll('.linebox > div > .quoted').forEach(function (q) {
+    var quotes = Array.from(para.querySelectorAll('.linebox > div > .quoted'));
+    [para.previousElementSibling, para.nextElementSibling].forEach(function (near) {
+      if (near && near.classList.contains('gap')) quotes = quotes.concat(Array.from(near.querySelectorAll('.linebox > div > .quoted')));
+    });
+    quotes.forEach(function (q) {
       var at = full.indexOf(q.textContent);
       if (at < 0) return;
       var r = new Range();
@@ -213,10 +232,16 @@ window.addEventListener('pageshow', function () {
 document.querySelectorAll('input[type=file][name=cover], input[type=file][name=photo]').forEach(function (input) {
   input.addEventListener('change', function () {
     var file = input.files[0];
-    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) return;
+    if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) {
+      if (file && 'sendOnPick' in input.dataset) input.form.requestSubmit(); // the server explains what is wrong
+      return;
+    }
     var max = input.name === 'cover' ? 900 : 500;
     var submit = input.form.querySelectorAll('button:not([type=button])');
-    function ready(on) { submit.forEach(function (b) { b.disabled = !on; }); }
+    function ready(on) {
+      submit.forEach(function (b) { b.disabled = !on; });
+      if (on && 'sendOnPick' in input.dataset) input.form.requestSubmit();
+    }
     ready(false);
     createImageBitmap(file).then(function (image) {
       var scale = Math.min(1, max / Math.max(image.width, image.height));

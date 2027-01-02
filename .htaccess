@@ -1,5 +1,7 @@
 Options -Indexes
 DirectoryIndex index.php
-<FilesMatch "^(config.*\.php|README\.md|\.gitignore)$">
+# The Git folder must never be readable from the browser.
+RedirectMatch 404 "/\.git(/|$)"
+<FilesMatch "^(config.*\.php|README\.md|update\.bat|\.gitignore)$">
     Require all denied
 </FilesMatch>
