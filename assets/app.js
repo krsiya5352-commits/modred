@@ -68,7 +68,11 @@ function flat(root) {
         if (next < 0) break;
         at = next;
       }
-      if (at >= 0) marks.push({ box: box, end: at + quote.length - 1 });
+      if (at < 0) return;
+      var end = at + quote.length - 1, letter = /[\p{L}\p{M}\p{N}'’]/u;
+      // Never split a word: if the selection stopped inside one, go to its end
+      while (letter.test(words.text[end]) && letter.test(words.text[end + 1] || '')) end++;
+      marks.push({ box: box, end: end });
     });
     // From the end backwards, so earlier places do not move
     marks.sort(function (a, b) { return b.end - a.end; }).forEach(function (m) {
