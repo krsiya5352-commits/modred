@@ -14,12 +14,19 @@ function icon(string $name, int $size = 18, bool $filled = false): string
         . '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' . ICONS[$name] . '</svg>';
 }
 
+/** Adds the file's change time, so browsers fetch a new copy after every update. */
+function asset(string $path): string
+{
+    return $path . '?v=' . filemtime(__DIR__ . '/../' . $path);
+}
+
 /** Small round profile picture, or the first letter of the name. */
 function avatar(string $name, ?string $photo, string $class = ''): string
 {
     $class = trim('avatar ' . $class);
     if ($photo) {
-        return '<img class="' . e($class) . '" src="uploads/profiles/' . e($photo) . '" alt="">';
+        $size = str_contains($class, 'large') ? 96 : 32;
+        return '<img class="' . e($class) . '" src="uploads/profiles/' . e($photo) . '" width="' . $size . '" height="' . $size . '" alt="">';
     }
     return '<span class="' . e($class) . '" aria-hidden="true">' . e(mb_strtoupper(mb_substr($name, 0, 1))) . '</span>';
 }
@@ -34,9 +41,9 @@ function page_start(string $title, string $width = 'wide'): void
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> · MOdred</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link href="assets/style.css" rel="stylesheet">
+<link href="<?= asset('assets/style.css') ?>" rel="stylesheet">
 <link rel="icon" href="assets/logo.png">
-<script src="assets/app.js" defer></script>
+<script src="<?= asset('assets/app.js') ?>" defer></script>
 </head>
 <body>
 <header class="top">
