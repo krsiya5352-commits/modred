@@ -73,11 +73,15 @@ switch ($do) {
         $quote = null;
         $gap = 0;
         $parent = null;
+        $nth = 0;
+        $anchor = '';
         if ($pid = (int) input('paragraph', 10)) {
             $row = q('SELECT id, text FROM paragraphs WHERE id = ? AND chapter_id = ?', [$pid, $c['id']])->fetch() ?: fail(404, 'That line has changed. Reload the page.');
             $paragraph = $row['id'];
             $gap = input('gap', 1) === '1' ? 1 : 0;
             $quote = valid_quote(input('quote', 300), $row['text']);
+            $nth = $quote === null ? 0 : min(999, max(0, (int) input('nth', 3)));
+            $anchor = ($gap ? '#g-' : '#p-') . $paragraph;
             if ($gap && $quote === null) {
                 // Between two paragraphs, the words may come from the one below.
                 $below = q('SELECT text FROM paragraphs WHERE chapter_id = ? AND position > (SELECT position FROM paragraphs WHERE id = ?) ORDER BY position LIMIT 1', [$c['id'], $paragraph])->fetchColumn();
@@ -85,12 +89,18 @@ switch ($do) {
             }
         }
         if ($mid = (int) input('parent', 10)) {
-            $parent = q('SELECT id FROM comments WHERE id = ? AND chapter_id = ? AND parent_id IS NULL AND hidden = 0', [$mid, $c['id']])->fetchColumn() ?: fail(404, 'That comment was not found.');
+            $top = q('SELECT id, paragraph_id, is_gap FROM comments WHERE id = ? AND chapter_id = ? AND parent_id IS NULL AND hidden = 0', [$mid, $c['id']])->fetch() ?: fail(404, 'That comment was not found.');
+            $parent = $top['id'];
+            $paragraph = null;
+            $quote = null;
+            $gap = 0;
+            $nth = 0;
+            $anchor = $top['paragraph_id'] ? ($top['is_gap'] ? '#g-' : '#p-') . $top['paragraph_id'] : '#m-' . $top['id'];
         }
-        q('INSERT INTO comments (chapter_id, paragraph_id, user_id, parent_id, text, quote, is_gap) VALUES (?, ?, ?, ?, ?, ?, ?)', [$c['id'], $paragraph, $uid, $parent, $text, $quote, $gap]);
+        q('INSERT INTO comments (chapter_id, paragraph_id, user_id, parent_id, text, quote, is_gap, quote_nth) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$c['id'], $paragraph, $uid, $parent, $text, $quote, $gap, $nth]);
         $new = db()->lastInsertId(); // read before anything else is inserted
         hit("comment:$uid");
-        $back .= $paragraph ? ($gap ? "&open=$paragraph&gap=1#g-$paragraph" : "&open=$paragraph#p-$paragraph") : '#m-' . ($parent ?? $new);
+        $back .= "&show=$new" . ($anchor ?: "#m-$new");
         break;
 
     case 'report':

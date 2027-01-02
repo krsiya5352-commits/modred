@@ -46,11 +46,12 @@ function page_start(string $title, string $width = 'wide'): void
     <a href="writer.php" class="navlink"><?= icon('folder') ?>My writing</a>
     <a href="reading-list.php" class="navlink"><?= icon('bookmark') ?>Reading list</a>
   </nav>
+  <?php if ($u && $u['role'] === 'admin'): ?><a href="reports.php">Reports</a><?php endif; ?>
   <?php if ($u): ?>
     <a href="writer.php" class="me" title="My profile"><?= avatar($u['pen_name'], $u['photo']) ?><span><?= e($u['pen_name']) ?></span></a>
     <form method="post" action="action.php"><?= csrf_field() ?><input type="hidden" name="do" value="logout"><button class="btn">Log out</button></form>
   <?php else: ?>
-    <a href="login.php">Log in</a>
+    <a href="login.php" class="loginicon" aria-label="Log in" title="Log in"><?= icon('author', 20) ?></a>
     <a href="signup.php" class="signup">Sign up</a>
   <?php endif; ?>
 </header>

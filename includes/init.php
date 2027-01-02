@@ -189,7 +189,30 @@ function save_image(string $field, string $folder, ?string &$error): ?string
         $error = 'The image could not be saved.';
         return null;
     }
+    if ($ext === 'jpg') {
+        strip_jpeg_data(__DIR__ . "/../uploads/$folder/$name");
+    }
     return $name;
+}
+
+/** Remove the APP1 blocks of a JPEG, where cameras keep the place and time. */
+function strip_jpeg_data(string $path): void
+{
+    $in = file_get_contents($path);
+    if ($in === false || substr($in, 0, 2) !== "\xFF\xD8") {
+        return;
+    }
+    $out = "\xFF\xD8";
+    $i = 2;
+    $len = strlen($in);
+    while ($i + 4 <= $len && $in[$i] === "\xFF" && $in[$i + 1] !== "\xDA") {
+        $size = (ord($in[$i + 2]) << 8) + ord($in[$i + 3]) + 2;
+        if ($in[$i + 1] !== "\xE1") {
+            $out .= substr($in, $i, $size);
+        }
+        $i += $size;
+    }
+    file_put_contents($path, $out . substr($in, $i));
 }
 
 function delete_image(?string $name, string $folder): void

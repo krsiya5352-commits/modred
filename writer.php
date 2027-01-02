@@ -74,9 +74,12 @@ page_start($writer['pen_name'], 'wide');
       <span class="label"><?= e(strtoupper($w['type'])) ?></span>
       <a class="worktitle" href="<?= e(work_url($w)) ?>"><?= e($w['title']) ?></a>
       <p class="muted small">by <?= e($writer['pen_name']) ?></p>
-      <?php if ($mine && $w['type'] !== 'novel'):
-          $cid = (int) q('SELECT id FROM chapters WHERE work_id = ? ORDER BY number LIMIT 1', [$w['id']])->fetchColumn(); ?>
-        <a href="write.php?chapter=<?= $cid ?>">Edit</a>
+      <?php if ($mine):
+          $own = q("SELECT id, number FROM chapters WHERE work_id = ? AND status <> 'removed' ORDER BY number", [$w['id']])->fetchAll(); ?>
+        <div class="partlist">
+          <?php foreach ($own as $part): ?><a href="write.php?chapter=<?= (int) $part['id'] ?>">Edit<?= count($own) > 1 ? ' part ' . (int) $part['number'] : '' ?></a><?php endforeach; ?>
+        </div>
+        <?php if ($w['type'] !== 'article'): ?><a class="btn" href="write.php?work=<?= (int) $w['id'] ?>">+ Add next chapter</a><?php endif; ?>
       <?php endif; ?>
     </div>
   <?php endforeach; ?>
@@ -89,7 +92,7 @@ page_start($writer['pen_name'], 'wide');
     <div class="card work">
       <span class="label">DRAFT</span>
       <a class="worktitle" href="write.php?chapter=<?= (int) $d['id'] ?>"><?= e($d['title']) ?></a>
-      <p class="muted small"><?= $d['type'] === 'novel' ? e($d['work_title']) . ', chapter ' . (int) $d['number'] : e(ucfirst($d['type'])) ?></p>
+      <p class="muted small"><?= $d['type'] === 'novel' || $d['number'] > 1 ? e($d['work_title']) . ', part ' . (int) $d['number'] : e(ucfirst($d['type'])) ?></p>
     </div>
   <?php endforeach; ?>
   <?php if (!$drafts): ?><p class="muted">No drafts.</p><?php endif; ?>

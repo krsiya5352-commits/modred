@@ -1,18 +1,101 @@
-// Open and close the comments of a line
-document.querySelectorAll('[data-toggle]').forEach(function (button) {
-  button.addEventListener('click', function () {
-    var box = document.getElementById(button.dataset.toggle);
-    var open = box.hidden;
-    document.querySelectorAll('.linebox').forEach(function (b) {
-      b.hidden = true;
-      b.parentElement.classList.remove('open');
-      b.parentElement.querySelector('[data-toggle]').setAttribute('aria-expanded', 'false');
-    });
-    box.hidden = !open;
-    box.parentElement.classList.toggle('open', open);
-    button.setAttribute('aria-expanded', String(open));
+// Open and close comment boxes
+function closeBoxes() {
+  document.querySelectorAll('.linebox').forEach(function (b) {
+    b.hidden = true;
+    b.parentElement.classList.remove('open');
   });
+  document.querySelectorAll('[data-toggle]').forEach(function (t) { t.setAttribute('aria-expanded', 'false'); });
+}
+// A box for selected words opens just under its line
+function place(box, anchor) {
+  var para = box.parentElement.getBoundingClientRect();
+  var at = anchor.getBoundingClientRect();
+  var width = Math.min(360, para.width);
+  box.style.setProperty('width', width + 'px');
+  box.style.setProperty('top', (at.bottom - para.top + 6) + 'px');
+  box.style.setProperty('left', Math.max(0, Math.min(at.left - para.left - 20, para.width - width)) + 'px');
+}
+function openBox(box, anchor) {
+  closeBoxes();
+  box.hidden = false;
+  box.parentElement.classList.add('open');
+  document.querySelectorAll('[data-toggle="' + box.id + '"]').forEach(function (t) { t.setAttribute('aria-expanded', 'true'); });
+  if (anchor && box.classList.contains('inline')) place(box, anchor);
+}
+document.addEventListener('click', function (e) {
+  var toggle = e.target.closest('[data-toggle]');
+  if (toggle) {
+    var box = document.getElementById(toggle.dataset.toggle);
+    if (box.hidden) openBox(box, toggle); else closeBoxes();
+  } else if (!e.target.closest('.linebox, .selectbtn, .gap') && document.querySelector('.linebox.inline:not([hidden])') && String(window.getSelection()) === '') {
+    closeBoxes();
+  }
 });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeBoxes(); });
+// Turning the phone moves the words, so close the boxes (a keyboard opening only changes the height)
+var lastWidth = window.innerWidth;
+window.addEventListener('resize', function () {
+  if (window.innerWidth !== lastWidth && document.querySelector('.linebox.inline:not([hidden])')) closeBoxes();
+  lastWidth = window.innerWidth;
+});
+
+// The words of a line with single spaces, and where each letter is
+function flat(root) {
+  var text = '', map = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    var node = walker.currentNode;
+    if (node.parentElement && node.parentElement.closest('.bubble, .mark')) continue;
+    for (var i = 0; i < node.data.length; i++) {
+      var ch = /\s/.test(node.data[i]) ? ' ' : node.data[i];
+      if (ch === ' ' && (text === '' || text[text.length - 1] === ' ')) continue;
+      text += ch;
+      map.push([node, i]);
+    }
+  }
+  return { text: text, map: map };
+}
+
+// A small icon right after the words that have comments
+(function () {
+  var icon = document.getElementById('markicon');
+  if (!icon) return;
+  document.querySelectorAll('.para').forEach(function (para) {
+    var line = para.querySelector('.line'), words = flat(line), marks = [];
+    para.querySelectorAll('.linebox.inline[data-quote]').forEach(function (box) {
+      var quote = box.dataset.quote, at = words.text.indexOf(quote);
+      for (var n = +box.dataset.nth; n > 0 && at >= 0; n--) {
+        var next = words.text.indexOf(quote, at + 1);
+        if (next < 0) break;
+        at = next;
+      }
+      if (at >= 0) marks.push({ box: box, end: at + quote.length - 1 });
+    });
+    // From the end backwards, so earlier places do not move
+    marks.sort(function (a, b) { return b.end - a.end; }).forEach(function (m) {
+      var spot = words.map[m.end], mark = document.createElement('button'), count = document.createElement('span');
+      mark.type = 'button';
+      mark.className = 'mark';
+      mark.dataset.toggle = m.box.id;
+      mark.setAttribute('aria-expanded', String(!m.box.hidden));
+      mark.setAttribute('aria-label', m.box.dataset.count + ' comments on: ' + m.box.dataset.quote);
+      mark.appendChild(icon.content.cloneNode(true));
+      count.textContent = m.box.dataset.count;
+      mark.appendChild(count);
+      var range = document.createRange();
+      range.setStart(spot[0], spot[1] + 1);
+      range.collapse(true);
+      range.insertNode(mark);
+      if (!m.box.hidden) place(m.box, mark);
+    });
+  });
+})();
+
+// After posting or replying, show that comment
+(function () {
+  var id = new URLSearchParams(location.search).get('show');
+  var found = id && document.getElementById('m-' + id);
+  if (found) found.scrollIntoView({ block: 'center' });
+})();
 
 // Part list on the reading page
 document.querySelectorAll('[data-autosubmit]').forEach(function (select) {
@@ -116,27 +199,40 @@ if (type && novelOnly) {
         var part = range.cloneRange();
         // A selection that runs past this paragraph is cut at its end.
         if (lineOf(range.endContainer) !== line) part.setEnd(line, line.childNodes.length);
-        var copy = part.cloneContents();
-        copy.querySelectorAll('.bubble').forEach(function (b) { b.remove(); });
-        var text = copy.textContent.replace(/\s+/g, ' ').trim().slice(0, 300);
-        if (text) picked = { para: line.parentElement, text: text };
+        var text = flat(part.cloneContents()).text.trim().slice(0, 300).trim();
+        if (text) {
+          // Which copy of these words is it, if they appear more than once?
+          var before = document.createRange();
+          before.selectNodeContents(line);
+          before.setEnd(part.startContainer, part.startOffset);
+          var start = flat(before.cloneContents()).text.length;
+          var all = flat(line).text, nth = 0;
+          for (var at = all.indexOf(text); at >= 0 && at < start; at = all.indexOf(text, at + 1)) nth++;
+          var rects = part.getClientRects();
+          picked = { para: line.parentElement, text: text, nth: nth, end: rects.length ? rects[rects.length - 1] : null };
+        }
       }
     }
     button.hidden = !picked;
   });
+  function fill(form, what) {
+    form.elements.quote.value = what.text;
+    form.elements.nth.value = what.nth;
+    form.querySelector('.picked').hidden = false;
+    form.querySelector('.picked em').textContent = what.text;
+    window.getSelection().removeAllRanges();
+    button.hidden = true;
+    form.elements.text.focus({ preventScroll: true });
+  }
   // Selected words can also be placed between two paragraphs
   document.querySelectorAll('.gapbtn').forEach(function (gapButton) {
-    var gap = gapButton.parentElement;
-    gapButton.addEventListener('pointerdown', function (e) { if (picked) e.preventDefault(); });
+    var gap = gapButton.parentElement, held = null;
+    gapButton.addEventListener('pointerdown', function (e) { held = picked; if (picked) e.preventDefault(); });
     gapButton.addEventListener('click', function () {
-      var form = gap.querySelector('form');
-      if (!form || !picked || (picked.para !== gap.previousElementSibling && picked.para !== gap.nextElementSibling)) return;
-      form.quote.value = picked.text;
-      form.querySelector('.picked').hidden = false;
-      form.querySelector('.picked em').textContent = picked.text;
-      window.getSelection().removeAllRanges();
-      button.hidden = true;
-      form.text.focus();
+      var form = gap.querySelector('form.newcomment'), what = held || picked;
+      held = null;
+      if (!form || !what || (what.para !== gap.previousElementSibling && what.para !== gap.nextElementSibling)) return;
+      setTimeout(function () { fill(form, what); });
     });
   });
   // Keep the selection while the button is pressed
@@ -144,55 +240,17 @@ if (type && novelOnly) {
   button.addEventListener('click', function () {
     if ('login' in button.dataset) { location.href = 'login.php'; return; }
     if (!picked) return;
-    var para = picked.para, text = picked.text;
-    var bubble = para.querySelector('.bubble');
-    if (bubble.getAttribute('aria-expanded') !== 'true') bubble.click();
-    var form = para.querySelector('form');
-    form.quote.value = text;
-    form.querySelector('.picked').hidden = false;
-    form.querySelector('.picked em').textContent = text;
-    window.getSelection().removeAllRanges();
-    button.hidden = true;
-    form.text.focus();
+    var what = picked, box = what.para.querySelector('.linebox[data-new]');
+    openBox(box);
+    if (what.end) place(box, { getBoundingClientRect: function () { return what.end; } });
+    fill(box.querySelector('form'), what);
   });
   document.querySelectorAll('[data-unpick]').forEach(function (b) {
     b.addEventListener('click', function () {
-      b.closest('form').quote.value = '';
+      b.closest('form').elements.quote.value = '';
       b.parentElement.hidden = true;
     });
   });
-})();
-
-// Mark the words that have comments
-(function () {
-  if (!window.CSS || !CSS.highlights) return;
-  var ranges = [];
-  document.querySelectorAll('.para').forEach(function (para) {
-    var line = para.querySelector('.line'), nodes = [], full = '';
-    var walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) {
-      var node = walker.currentNode;
-      if (node.parentElement.closest('.bubble')) continue;
-      nodes.push({ node: node, start: full.length });
-      full += node.data.replace(/\s/g, ' ');
-    }
-    function point(at) {
-      for (var i = nodes.length - 1; i >= 0; i--) if (nodes[i].start <= at) return [nodes[i].node, at - nodes[i].start];
-    }
-    var quotes = Array.from(para.querySelectorAll('.linebox > div > .quoted'));
-    [para.previousElementSibling, para.nextElementSibling].forEach(function (near) {
-      if (near && near.classList.contains('gap')) quotes = quotes.concat(Array.from(near.querySelectorAll('.linebox > div > .quoted')));
-    });
-    quotes.forEach(function (q) {
-      var at = full.indexOf(q.textContent);
-      if (at < 0) return;
-      var r = new Range();
-      r.setStart.apply(r, point(at));
-      r.setEnd.apply(r, point(at + q.textContent.length));
-      ranges.push(r);
-    });
-  });
-  CSS.highlights.set('commented', new Highlight(...ranges));
 })();
 
 // Stop a double click from sending the same form twice
@@ -245,7 +303,6 @@ document.querySelectorAll('input[type=file][name=cover], input[type=file][name=p
     ready(false);
     createImageBitmap(file).then(function (image) {
       var scale = Math.min(1, max / Math.max(image.width, image.height));
-      if (scale === 1 && file.size < 500000) { ready(true); return; }
       var canvas = document.createElement('canvas');
       canvas.width = Math.round(image.width * scale);
       canvas.height = Math.round(image.height * scale);
@@ -254,7 +311,7 @@ document.querySelectorAll('input[type=file][name=cover], input[type=file][name=p
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
       canvas.toBlob(function (blob) {
-        if (blob && blob.size < file.size) {
+        if (blob) {
           var list = new DataTransfer();
           list.items.add(new File([blob], 'image.jpg', { type: 'image/jpeg' }));
           input.files = list.files;

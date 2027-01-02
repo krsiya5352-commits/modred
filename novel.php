@@ -19,6 +19,7 @@ page_start($w['title'], 'medium');
   <?php if ($w['summary'] !== ''): ?><p><?= e($w['summary']) ?></p><?php endif; ?>
   <div class="actions">
     <?php if ($chapters): ?><a class="btn primary" href="read.php?chapter=<?= (int) $chapters[0]['id'] ?>">Read chapter <?= (int) $chapters[0]['number'] ?></a><?php endif; ?>
+    <?php if ($mine): ?><a class="btn" href="write.php?work=<?= (int) $w['id'] ?>">+ Add next chapter</a><?php endif; ?>
     <?php if (!$mine): ?>
       <form method="post" action="action.php"><?= csrf_field() ?><input type="hidden" name="do" value="follow"><input type="hidden" name="writer" value="<?= (int) $w['author_id'] ?>"><input type="hidden" name="back" value="novel.php?id=<?= (int) $w['id'] ?>">
         <button class="btn"><?= $following ? 'Following' : 'Follow novel' ?></button></form>
